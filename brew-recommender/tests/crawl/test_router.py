@@ -105,3 +105,17 @@ def test_generate_ok(monkeypatch):
     r = make_client(monkeypatch, elo=[{"beerId": "b1", "score": 1600}]).post("/crawl/generate", json=BODY)
     assert r.status_code == 200, r.text
     assert len(r.json()["stops"]) == 2
+
+
+def test_candidates_endpoint(monkeypatch):
+    client = make_client(monkeypatch)
+    r = client.get("/crawl/candidates", params={**AUSTIN, "mode": "walk"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["radiusMi"] == 3
+    assert {b["breweryId"]: b["catalogued"] for b in body["breweries"]} == {"cat": True, "x": False}
+    assert client.get("/crawl/candidates", params={**AUSTIN, "mode": "drive"}).status_code == 400
+
+
+def test_candidates_requires_jwt(monkeypatch):
+    assert make_client(monkeypatch, authed=False).get("/crawl/candidates", params=AUSTIN).status_code == 401

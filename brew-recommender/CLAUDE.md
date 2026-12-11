@@ -39,6 +39,7 @@ Requires a `.env` with: `DB_USER`, `DB_PASS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `
 - `POST /comparisons/submit/{user_id}` — Submit a comparison result and update Elo.
 - `GET /comparisons/post-review/{user_id}` — Matchup pairing a just-reviewed beer against an opponent.
 - `POST /crawl/generate` — Build a solo brewery crawl (Austin/Chicago) for the signed-in user; user comes from the token.
+- `GET /crawl/candidates?lat&lng&mode` — Breweries a crawl from that start could visit (same radius and filters as `/crawl/generate`), with a `catalogued` flag. Map preview only; needs no taste profile.
 - `GET /reviews/{user_id}` — Proxy to Spring Boot for user review history.
 - `GET /debug/{user_id}`, `/debug/vectorizer` — Debug endpoints.
 - `GET /preview/beers` — HTML table preview. `GET /export/beers` — CSV download.

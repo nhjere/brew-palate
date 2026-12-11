@@ -37,6 +37,10 @@ class CrawlData:
     survey_vectors: pd.DataFrame | None
 
 
+def catalogued_brewery_ids(beers_df: pd.DataFrame) -> set[str]:
+    return {str(b) for b in beers_df["brewery_uuid"].dropna().unique()}
+
+
 def crawl_error(status: int, code: str, message: str, **extra) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message, **extra})
 
@@ -162,5 +166,31 @@ def build_crawl_router(
             fetch_candidates, engine, req.start.lat, req.start.lng, CRAWL_RADIUS_MI[req.mode],
         )
         return plan_crawl(req, candidates, profile, elo_scores, data, all_vectors)
+
+    @router.get("/candidates")
+    async def crawl_candidates(
+        lat: float, lng: float, mode: str = "rideshare", auth: AuthUser = Depends(get_current_user),
+    ):
+        """Breweries a crawl from (lat, lng) could visit: same radius and filters as /generate.
+
+        For the map preview; no profile needed. `catalogued` marks breweries with beers in the catalog.
+        """
+        if mode not in CRAWL_RADIUS_MI:
+            raise crawl_error(400, "INVALID_PARAMS", f"Unknown mode '{mode}'")
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise crawl_error(400, "INVALID_PARAMS", "Not a valid lat/lng")
+        radius = CRAWL_RADIUS_MI[mode]
+        candidates = await run_in_threadpool(fetch_candidates, engine, lat, lng, radius)
+        catalogued = catalogued_brewery_ids(get_data().beers_df)
+        return {
+            "radiusMi": radius,
+            "breweries": [
+                {
+                    "breweryId": c.brewery_id, "name": c.name, "lat": c.lat, "lng": c.lng,
+                    "distanceMi": round(c.distance_mi, 2), "catalogued": c.brewery_id in catalogued,
+                }
+                for c in candidates
+            ],
+        }
 
     return router
