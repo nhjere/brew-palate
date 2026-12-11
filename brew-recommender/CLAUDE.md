@@ -19,6 +19,8 @@ Requires a `.env` with: `DB_USER`, `DB_PASS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `
 - `elo.py` — Elo math, comparison replay, matchup selection (survey and post-review), and backend calls for Elo scores, survey beers, and comparisons.
 - `auth.py` — Supabase token verification (ES256 via JWKS). `get_current_user` dependency + `require_same_user` (403 if path `user_id` isn't the caller).
 - `classes.py` — Pydantic DTOs.
+- `crawl/` — Brewery crawl generator (`POST /crawl/generate`): PostGIS candidates, scoring, selection, ordering, style suggestions. See `docs/crawl-scope.md` at the repo root.
+- `tests/` — pytest, no DB or network: `pip install -r requirements-dev.txt && pytest tests`.
 - `data/` — Local CSV exports.
 - `scripts/compare_recs.py` — Read-only check of how much `/live-recs` changes between old and new vectors. Run before deploying vector changes.
 
@@ -36,6 +38,7 @@ Requires a `.env` with: `DB_USER`, `DB_PASS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `
 - `GET /comparisons/next/{user_id}` — Next survey matchup.
 - `POST /comparisons/submit/{user_id}` — Submit a comparison result and update Elo.
 - `GET /comparisons/post-review/{user_id}` — Matchup pairing a just-reviewed beer against an opponent.
+- `POST /crawl/generate` — Build a solo brewery crawl (Austin/Chicago) for the signed-in user; user comes from the token.
 - `GET /reviews/{user_id}` — Proxy to Spring Boot for user review history.
 - `GET /debug/{user_id}`, `/debug/vectorizer` — Debug endpoints.
 - `GET /preview/beers` — HTML table preview. `GET /export/beers` — CSV download.

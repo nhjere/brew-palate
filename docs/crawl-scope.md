@@ -126,7 +126,14 @@ Currently FastAPI does **no** auth: any caller can act as any user via `{user_id
 
 ---
 
-## Session 2: crawl backend (`brew-recommender/crawl/`)
+## Session 2: crawl backend (`brew-recommender/crawl/`) — DONE 2026-12-11
+
+Decisions confirmed by Neal before building:
+- **Favorites get a guaranteed slot:** a stop's favorite (highest Elo above 1500) always takes one of the 3 beer slots, listed first; max 1 per stop.
+- **All-disliked breweries:** a brewery whose catalogued beers were all ranked below 1500 is treated as having no beers (neutral fit, style suggestion) and doesn't satisfy the catalogued-stop rule.
+- **"PostGIS location bias"** means the crawl's radius query only; no location bias in `/live-recs`.
+
+As built: `main.py` passes its in-memory data to `build_crawl_router(...)` (avoids a circular import); a failed Elo fetch returns `503 UPSTREAM_UNAVAILABLE` (not `NO_PROFILE`); breweries with no name are skipped; added `geo.py` (haversine). Tests: `pytest tests` with `requirements-dev.txt`.
 
 Adapt the file names to repo conventions if they differ.
 
