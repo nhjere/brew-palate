@@ -15,7 +15,7 @@ export default function CrawlPanel({ title, open, onToggle, summary, grow = fals
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between !rounded-none !border-0 px-4 py-3 bg-[#445A7D] text-white font-semibold"
+        className="flex w-full items-center justify-between !rounded-none !border-0 px-4 py-3 bg-[#445A7D] text-white font-semibold focus:!outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70"
       >
         <span className="tracking-[0.12em] uppercase text-sm">{title}</span>
         {open ? <ChevronUpIcon className="w-5 h-5" /> : <ChevronDownIcon className="w-5 h-5" />}

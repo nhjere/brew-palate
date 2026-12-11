@@ -10,7 +10,8 @@ import OnboardingModal from '../components/user/onboarding/OnboardingModal.jsx';
 import recommenderClient from '../api/recommenderClient.js';
 import {
   CITIES, DEFAULT_STOPS, MAX_STOPS, MIN_STOPS, MODES, SERVICE_RADIUS_MI,
-  cityForPoint, crawlErrorMessage, fetchRoute, geocodeAddress, milesFromCity,
+  circleFeature, circleFitPoints, cityForPoint, crawlErrorMessage, fetchRoute, geocodeAddress,
+  milesFromCity, stopColor,
 } from '../components/user/crawl/crawlUtils';
 
 const MY_LOCATION = 'My location';
@@ -35,8 +36,38 @@ function toSearchParams(p) {
   return new URLSearchParams(out);
 }
 
+// A crawl URL always gives the same crawl, so results are cached for the browser
+// session: reloading or going back restores the crawl without regenerating it.
+const CACHE_PREFIX = 'brewpalate:crawl:v1:';
+
+function cacheKey(params) {
+  return toSearchParams(params).toString();
+}
+
+function readCachedCrawl(params) {
+  try {
+    const raw = sessionStorage.getItem(CACHE_PREFIX + cacheKey(params));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCrawl(params, value) {
+  try {
+    sessionStorage.setItem(CACHE_PREFIX + cacheKey(params), JSON.stringify(value));
+  } catch {
+    // storage full or unavailable: the crawl just regenerates next time
+  }
+}
+
 export default function BreweryCrawl() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialCache] = useState(() => {
+    const params = parseCrawlParams(searchParams);
+    return params ? { key: cacheKey(params), value: readCachedCrawl(params) } : null;
+  });
+  const cached = initialCache?.value ?? null;
 
   // Form state, prefilled from the URL (a shared link, or Find Breweries' "Plan a crawl").
   const [form, setForm] = useState(() => {
@@ -57,9 +88,9 @@ export default function BreweryCrawl() {
     return { lat, lng, label: searchParams.get('label') || '' };
   });
 
-  const [crawl, setCrawl] = useState(null);
-  const [legs, setLegs] = useState([]);
-  const [route, setRoute] = useState(null);
+  const [crawl, setCrawl] = useState(cached?.crawl ?? null);
+  const [legs, setLegs] = useState(cached?.legs ?? []);
+  const [route, setRoute] = useState(cached?.route ?? null);
   const [loading, setLoading] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -68,17 +99,68 @@ export default function BreweryCrawl() {
   const [showSurvey, setShowSurvey] = useState(false);
 
   // Panels and map/list linking. Hover wins over selection for the highlighted stop.
-  const [formOpen, setFormOpen] = useState(true);
+  const [formOpen, setFormOpen] = useState(!cached);
   const [crawlOpen, setCrawlOpen] = useState(true);
-  const [expandedId, setExpandedId] = useState(null);
+  const [expandedId, setExpandedId] = useState(cached?.crawl.stops[0]?.brewery.breweryId ?? null);
   const [hoveredId, setHoveredId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const activeStopId = hoveredId ?? selectedId;
 
+  // The resolved start still matches the form (same text, and looked up for this city).
+  const startMatchesForm = Boolean(
+    startPoint && startPoint.label === form.address && (!startPoint.geoCity || startPoint.geoCity === form.city),
+  );
+
+  // Look up the typed address after a pause so the map can preview the start,
+  // the crawl radius and the breweries in range before generating.
+  useEffect(() => {
+    const address = form.address.trim();
+    if (address.length < 4 || startMatchesForm) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const found = await geocodeAddress(address, form.city);
+        if (!cancelled && found) {
+          setStartPoint({ lat: found.lat, lng: found.lng, label: form.address, geoCity: form.city });
+        }
+      } catch {
+        // preview only; Generate reports lookup errors
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.address, form.city, startMatchesForm]);
+
   const requestId = useRef(0);
   const surveyPrompted = useRef(false);
+  const shownKey = useRef(cached ? initialCache.key : null); // params of the crawl on screen
+
+  const showCrawl = useCallback((key, { crawl: data, legs: nextLegs, route: nextRoute }) => {
+    shownKey.current = key;
+    setCrawl(data);
+    setRoute(nextRoute);
+    setLegs(nextLegs);
+    setExpandedId(data.stops[0]?.brewery.breweryId ?? null);
+    setSelectedId(null);
+    setHoveredId(null);
+    setFormOpen(false); // the form folds into a one-line summary to give the stops room
+    setCrawlOpen(true);
+  }, []);
 
   const generate = useCallback(async (params) => {
+    const key = cacheKey(params);
+    if (key === shownKey.current) return; // already on screen
+    const hit = readCachedCrawl(params);
+    if (hit) {
+      requestId.current += 1; // drop any slower in-flight request
+      setLoading(false);
+      setApiError(null);
+      showCrawl(key, hit);
+      return;
+    }
+
     const id = ++requestId.current;
     setLoading(true);
     setApiError(null);
@@ -92,17 +174,17 @@ export default function BreweryCrawl() {
       });
       const directions = await fetchRoute(data.mode, [data.start, ...data.stops.map((s) => s.brewery)]);
       if (id !== requestId.current) return; // a newer request replaced this one
-      setCrawl(data);
-      setRoute(directions?.geometry ?? null);
-      setLegs(directions?.legs ?? data.stops.map((s) => ({ miles: s.distanceFromPrevMiles, minutes: null })));
-      setExpandedId(data.stops[0]?.brewery.breweryId ?? null);
-      setSelectedId(null);
-      setHoveredId(null);
-      setFormOpen(false); // the form folds into a one-line summary to give the stops room
-      setCrawlOpen(true);
+      const result = {
+        crawl: data,
+        route: directions?.geometry ?? null,
+        legs: directions?.legs ?? data.stops.map((s) => ({ miles: s.distanceFromPrevMiles, minutes: null })),
+      };
+      writeCachedCrawl(params, result);
+      showCrawl(key, result);
     } catch (err) {
       if (id !== requestId.current) return;
       const code = err.response?.data?.detail?.code ?? null;
+      shownKey.current = null;
       setCrawl(null);
       setRoute(null);
       setApiError({ code, message: crawlErrorMessage(err, params.mode) });
@@ -114,7 +196,7 @@ export default function BreweryCrawl() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [showCrawl]);
 
   // The URL drives generation: a shared link, Generate and Regenerate all land here.
   const urlKey = searchParams.toString();
@@ -132,22 +214,23 @@ export default function BreweryCrawl() {
       return;
     }
 
-    let start = startPoint && startPoint.label === form.address ? startPoint : null;
+    let start = startMatchesForm ? startPoint : null;
     if (!start) {
       setResolving(true);
+      let found = null;
       try {
-        start = await geocodeAddress(address, form.city);
+        found = await geocodeAddress(address, form.city);
       } catch {
-        start = null;
+        found = null;
       } finally {
         setResolving(false);
       }
-      if (!start) {
+      if (!found) {
         setFormError("We couldn't find that address. Try adding a street number or zip code.");
         return;
       }
+      start = { lat: found.lat, lng: found.lng, label: form.address, geoCity: form.city };
       setStartPoint(start);
-      setForm((f) => ({ ...f, address: start.label }));
     }
 
     const miles = milesFromCity(form.city, start.lat, start.lng);
@@ -200,21 +283,69 @@ export default function BreweryCrawl() {
     );
   };
 
+  // A picked suggestion carries exact coordinates: keep a short label ("1100 Congress Ave, Austin").
+  const handlePickPlace = (place) => {
+    const locality = place.detail?.split(',')[0]?.trim();
+    const label = locality && !place.label.includes(locality) ? `${place.label}, ${locality}` : place.label;
+    setFormError('');
+    setForm((f) => ({ ...f, address: label }));
+    setStartPoint({ lat: place.lat, lng: place.lng, label, geoCity: form.city });
+  };
+
   const closeSurvey = () => {
     setShowSurvey(false);
     const params = parseCrawlParams(searchParams);
     if (params) generate(params);
   };
 
-  const mapCenter = useMemo(() => {
-    if (crawl) return { lat: crawl.start.lat, lng: crawl.start.lng };
-    if (startPoint && startPoint.label === form.address) return { lat: startPoint.lat, lng: startPoint.lng };
-    return { lat: CITIES[form.city].lat, lng: CITIES[form.city].lng };
-  }, [crawl, startPoint, form.address, form.city]);
+  // Map preview: the crawl's start, or the typed start once it resolves. With a start,
+  // the map shows the crawl radius and the breweries a crawl could pick.
+  const previewStart = crawl ? crawl.start : startMatchesForm ? startPoint : null;
+  const previewMode = crawl ? crawl.mode : form.mode;
+  const previewLat = previewStart?.lat;
+  const previewLng = previewStart?.lng;
+
+  const mapCenter = useMemo(
+    () => (previewLat != null ? { lat: previewLat, lng: previewLng } : { lat: CITIES[form.city].lat, lng: CITIES[form.city].lng }),
+    [previewLat, previewLng, form.city],
+  );
+
+  const radiusArea = useMemo(
+    () => (previewLat != null ? circleFeature(previewLat, previewLng, MODES[previewMode].radiusMi) : null),
+    [previewLat, previewLng, previewMode],
+  );
+
+  const fitPoints = useMemo(() => {
+    if (crawl) return [crawl.start, ...crawl.stops.map((s) => s.brewery)];
+    if (previewLat != null) return circleFitPoints(previewLat, previewLng, MODES[previewMode].radiusMi);
+    return null;
+  }, [crawl, previewLat, previewLng, previewMode]);
+
+  const [nearby, setNearby] = useState([]);
+  useEffect(() => {
+    if (previewLat == null) {
+      setNearby([]);
+      return undefined;
+    }
+    let cancelled = false;
+    recommenderClient
+      .get('/crawl/candidates', { params: { lat: previewLat, lng: previewLng, mode: previewMode } })
+      .then((res) => !cancelled && setNearby(res.data.breweries))
+      .catch(() => !cancelled && setNearby([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [previewLat, previewLng, previewMode]);
+
+  const contextBreweries = useMemo(() => {
+    const stopIds = new Set(crawl?.stops.map((s) => s.brewery.breweryId) ?? []);
+    return nearby.filter((b) => !stopIds.has(b.breweryId));
+  }, [nearby, crawl]);
 
   const mapStops = useMemo(
-    () => crawl?.stops.map((s) => ({
-      breweryId: s.brewery.breweryId, order: s.order, name: s.brewery.name, city: s.brewery.city,
+    () => crawl?.stops.map((s, i) => ({
+      breweryId: s.brewery.breweryId, order: s.order, color: stopColor(i, crawl.stops.length),
+      name: s.brewery.name, city: s.brewery.city,
       state: s.brewery.state, lat: s.brewery.lat, lng: s.brewery.lng,
       detail: s.recType === 'beers' && s.beers[0]
         ? `Top pick: ${s.beers[0].name} (${s.beers[0].matchPct}% match)`
@@ -253,7 +384,8 @@ export default function BreweryCrawl() {
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 lg:gap-6 px-4 md:px-8 pt-2 pb-4">
         <aside className="contents lg:flex lg:flex-col lg:gap-3 lg:w-[380px] lg:flex-shrink-0 lg:min-h-0 lg:overflow-y-auto no-scrollbar">
           <div className="order-1">
-            <h1 className="text-lg text-[#8C6F52] font-bold">Brewery Crawl</h1>
+            {/* ! needed: index.css sets an unlayered h1 { font-size: 3.2em } */}
+            <h1 className="!text-xl !leading-tight text-[#8C6F52] font-bold pb-1">Brewery Crawl Generator</h1>
             <p className="text-sm text-[#6E7F99]">A route of breweries picked for your taste.</p>
           </div>
 
@@ -269,6 +401,7 @@ export default function BreweryCrawl() {
                 onChange={setForm}
                 onSubmit={handleSubmit}
                 onUseLocation={handleUseLocation}
+            onPickPlace={handlePickPlace}
                 busy={loading || resolving}
                 locating={locating}
                 error={formError}
@@ -327,6 +460,10 @@ export default function BreweryCrawl() {
           <BreweryMap
             className="absolute inset-0"
             center={mapCenter}
+            startMarker={previewStart ? 'flag' : 'none'}
+            fitPoints={fitPoints}
+            radiusArea={radiusArea}
+            contextBreweries={contextBreweries}
             stops={mapStops}
             route={route}
             activeStopId={activeStopId}

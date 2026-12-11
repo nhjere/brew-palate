@@ -1,4 +1,5 @@
 import StopCard from './StopCard';
+import { stopColor } from './crawlUtils';
 
 // The stop list as an accordion. Expanding and hovering are owned by the page
 // so the map and the list stay in sync.
@@ -17,6 +18,8 @@ export default function CrawlItinerary({ crawl, legs, expandedId, activeId, onTo
             stop={stop}
             leg={legs[i]}
             mode={crawl.mode}
+            color={stopColor(i, crawl.stops.length)}
+            from={i === 0 ? crawl.start : crawl.stops[i - 1].brewery}
             expanded={expandedId === stop.brewery.breweryId}
             active={activeId === stop.brewery.breweryId}
             onToggle={() => onToggle(stop.brewery.breweryId)}

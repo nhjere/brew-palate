@@ -1,9 +1,22 @@
 import { useState } from 'react';
-import { ArrowPathIcon, LinkIcon } from '@heroicons/react/20/solid';
-import { formatMinutes, MODES } from './crawlUtils';
+import { ArrowPathIcon, LinkIcon, MapIcon } from '@heroicons/react/20/solid';
+import { formatMinutes, googleRouteUrl, MODES } from './crawlUtils';
 
-// Floating card over the map: totals plus Regenerate and Copy link.
-// `legs` has one {miles, minutes} per stop; minutes is null when routing failed.
+function Stat({ value, label, emphasis = false }) {
+  return (
+    <div className="min-w-0">
+      <p className={`font-bold leading-tight ${emphasis ? 'text-xl text-[#8C6F52]' : 'text-lg text-[#3F4C5F]'}`}>{value}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6E7F99]">{label}</p>
+    </div>
+  );
+}
+
+const BUTTON =
+  'inline-flex items-center gap-1.5 !rounded-full !px-3 !py-1.5 text-sm font-medium !border-0 ring-1 bg-white transition-colors';
+
+// Floating card over the map: totals, then Regenerate, Copy link and the whole
+// route in Google Maps. `legs` has one {miles, minutes} per stop; minutes is
+// null when routing failed, so travel time is unknown.
 export default function CrawlSummary({ crawl, legs, onRegenerate, regenerating }) {
   const [copied, setCopied] = useState(false);
 
@@ -22,28 +35,31 @@ export default function CrawlSummary({ crawl, legs, onRegenerate, regenerating }
     }
   };
 
-  const stat = (value, label) => (
-    <div className="min-w-0">
-      <p className="text-lg font-bold leading-tight text-[#3F4C5F]">{value}</p>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6E7F99]">{label}</p>
-    </div>
-  );
-
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-white/95 backdrop-blur px-4 py-2.5 shadow-lg ring-1 ring-[#3C547A]/15">
-      {stat(crawl.stops.length, 'stops')}
-      {stat(`${totalMiles.toFixed(1)} mi`, routed ? `${MODES[crawl.mode].label.toLowerCase()} route` : 'straight line')}
-      {stat(
-        routed ? formatMinutes(travelMinutes + stopMinutes) : formatMinutes(stopMinutes),
-        routed ? `total · ${formatMinutes(travelMinutes)} travel` : 'at stops + travel',
-      )}
-      <div className="flex gap-2 ml-auto">
+      <Stat value={crawl.stops.length} label="stops" />
+      <Stat value={`${totalMiles.toFixed(1)} mi`} label={routed ? `${MODES[crawl.mode].label} route` : 'straight line'} />
+      <Stat value={routed ? formatMinutes(travelMinutes) : '—'} label={`${MODES[crawl.mode].verb} time`} />
+      <Stat value={formatMinutes(stopMinutes)} label="at stops" />
+      {routed && <Stat value={formatMinutes(travelMinutes + stopMinutes)} label="total" emphasis />}
+
+      <div className="flex flex-wrap gap-2 ml-auto">
+        <a
+          href={googleRouteUrl(crawl.start, crawl.stops.map((s) => s.brewery), crawl.mode)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open the whole route, with every stop, in Google Maps"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold bg-[#3C547A] !text-white hover:bg-[#314466] transition-colors"
+        >
+          <MapIcon className="w-4 h-4" />
+          Open in Google Maps
+        </a>
         <button
           type="button"
           onClick={onRegenerate}
           disabled={regenerating}
           title="Generate a different crawl with the same settings"
-          className="inline-flex items-center gap-1.5 !rounded-full !px-3 !py-1.5 text-sm font-medium !border-0 ring-1 ring-[#8C6F52] bg-white text-[#8C6F52] hover:bg-[#f6eee7] disabled:opacity-50 transition-colors"
+          className={`${BUTTON} ring-[#8C6F52] text-[#8C6F52] hover:bg-[#f6eee7] disabled:opacity-50`}
         >
           <ArrowPathIcon className={`w-4 h-4 ${regenerating ? 'animate-spin' : ''}`} />
           Regenerate
@@ -51,7 +67,7 @@ export default function CrawlSummary({ crawl, legs, onRegenerate, regenerating }
         <button
           type="button"
           onClick={copyLink}
-          className="inline-flex items-center gap-1.5 !rounded-full !px-3 !py-1.5 text-sm font-medium !border-0 ring-1 ring-[#3C547A] bg-white text-[#3C547A] hover:bg-[#eef2f7] transition-colors"
+          className={`${BUTTON} ring-[#3C547A] text-[#3C547A] hover:bg-[#eef2f7]`}
         >
           <LinkIcon className="w-4 h-4" />
           {copied ? 'Copied!' : 'Copy link'}
