@@ -73,7 +73,7 @@ def plan_crawl(
             else "Try moving the start closer to the city."
         raise crawl_error(
             422, "NOT_ENOUGH_BREWERIES",
-            f"Only {len(candidates)} {'brewery' if len(candidates) == 1 else 'breweries'} within {radius} miles. {hint}",
+            f"{len(candidates)} {'brewery' if len(candidates) == 1 else 'breweries'} within {radius} miles. {hint}",
             available=len(candidates),
         )
 

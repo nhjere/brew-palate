@@ -36,6 +36,12 @@ export default function NewHeader({ searchQ, setSearchQ }) {
                         Find Breweries
                     </Link>
                     <Link
+                        to={`/user/crawl`}
+                        className="text-md font-medium !text-[#8C6F52] hover:underline ml-10"
+                    >
+                        Brewery Crawl
+                    </Link>
+                    <Link
                         to="/about"
                         state={{ from: "user" }}
                         className="text-md font-medium !text-[#8C6F52] hover:underline ml-10"
@@ -98,6 +104,13 @@ export default function NewHeader({ searchQ, setSearchQ }) {
                         className="block py-2 text-base font-medium !text-[#8C6F52]"
                     >
                         Find Breweries
+                    </Link>
+                    <Link
+                        to={`/user/crawl`}
+                        onClick={() => setMenuOpen(false)}
+                        className="block py-2 text-base font-medium !text-[#8C6F52]"
+                    >
+                        Brewery Crawl
                     </Link>
                     <Link
                         to="/about"

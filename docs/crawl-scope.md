@@ -309,6 +309,9 @@ All of these should be pure-function tests with no DB.
 
 ## Session 3: crawl frontend (`brew-frontend`)
 
+Status: DONE 2026-12-11, reviewed by Neal in the browser. Layout revised after review: no-scroll desktop page with collapsible sidebar panels (form, stop accordion) beside a full-height map, a floating summary card, hover-linked pins and rows, and a Start flag marker for crawls.
+As built: `NO_PROFILE` opens the existing `OnboardingModal` on the crawl page (confirmed by Neal) and retries when it closes; shared city/geo/Mapbox helpers live in `components/user/crawl/crawlUtils.js`; "Use my location" switches to whichever service city contains the location; a Find Breweries link without `stops` prefills the form rather than auto-generating.
+
 - **Route and nav:** add `/user/crawl` to `App.jsx` and a "Brewery Crawl" item to `UserHeader`.
 - **Page:** `src/pages/BreweryCrawl.jsx`.
 - **Components** in `src/components/user/crawl/`:
