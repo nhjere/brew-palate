@@ -60,8 +60,7 @@ def validate_request(req: CrawlRequest) -> None:
 
 
 def plan_crawl(
-    req: CrawlRequest,
-    candidates: list[Candidate],
+    req: CrawlRequest, candidates: list[Candidate],
     profile: np.ndarray,
     elo_scores: dict[str, float],
     data: CrawlData,
