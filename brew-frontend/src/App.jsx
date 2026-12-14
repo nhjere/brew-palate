@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Login from './pages/Login'
 import UserProfile from './pages/UserProfile'
 import FindBreweries from './pages/FindBreweries'
+import BreweryCrawl from './pages/BreweryCrawl'
 import Registration from './pages/Registration'
 import NoPage from './pages/NoPage';
 import BreweryPage from './pages/BreweryPage';
@@ -31,6 +32,7 @@ function App() {
           <Route path="/user/dashboard/:userId" element={<UserDashboard />} />
           <Route path="/user/profile/:userId" element={<UserProfile />} />
           <Route path="/user/find-breweries" element={<FindBreweries />} />
+          <Route path="/user/crawl" element={<BreweryCrawl />} />
           <Route path="/user/friends/:userId" element={<FriendsPage />} />
           <Route path="/brewery/:breweryId" element={<BreweryPage />} />
           

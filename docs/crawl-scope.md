@@ -126,7 +126,14 @@ Currently FastAPI does **no** auth: any caller can act as any user via `{user_id
 
 ---
 
-## Session 2: crawl backend (`brew-recommender/crawl/`)
+## Session 2: crawl backend (`brew-recommender/crawl/`) — DONE 2026-12-11
+
+Decisions confirmed by Neal before building:
+- **Favorites get a guaranteed slot:** a stop's favorite (highest Elo above 1500) always takes one of the 3 beer slots, listed first; max 1 per stop.
+- **All-disliked breweries:** a brewery whose catalogued beers were all ranked below 1500 is treated as having no beers (neutral fit, style suggestion) and doesn't satisfy the catalogued-stop rule.
+- **"PostGIS location bias"** means the crawl's radius query only; no location bias in `/live-recs`.
+
+As built: `main.py` passes its in-memory data to `build_crawl_router(...)` (avoids a circular import); a failed Elo fetch returns `503 UPSTREAM_UNAVAILABLE` (not `NO_PROFILE`); breweries with no name are skipped; added `geo.py` (haversine). Tests: `pytest tests` with `requirements-dev.txt`.
 
 Adapt the file names to repo conventions if they differ.
 
@@ -302,6 +309,9 @@ All of these should be pure-function tests with no DB.
 
 ## Session 3: crawl frontend (`brew-frontend`)
 
+Status: DONE 2026-12-11, reviewed by Neal in the browser. Layout revised after review: no-scroll desktop page with collapsible sidebar panels (form, stop accordion) beside a full-height map, a floating summary card, hover-linked pins and rows, and a Start flag marker for crawls.
+As built: `NO_PROFILE` opens the existing `OnboardingModal` on the crawl page (confirmed by Neal) and retries when it closes; shared city/geo/Mapbox helpers live in `components/user/crawl/crawlUtils.js`; "Use my location" switches to whichever service city contains the location; a Find Breweries link without `stops` prefills the form rather than auto-generating.
+
 - **Route and nav:** add `/user/crawl` to `App.jsx` and a "Brewery Crawl" item to `UserHeader`.
 - **Page:** `src/pages/BreweryCrawl.jsx`.
 - **Components** in `src/components/user/crawl/`:
@@ -343,6 +353,16 @@ All of these should be pure-function tests with no DB.
 - The `compare_recs.py` output was reviewed before the Session 0b deploy.
 - Server time for `/crawl/generate` is under ~1 s (all scoring is in memory).
 - Neal field-tests at least one real crawl in each city.
+
+**Automated results (2026-12-13, Claude):**
+- **Sweep** (`brew-recommender/scripts/crawl_sweep.py`, read-only): 1,488 crawls across 20 starts (downtown in both cities, next to all 16 catalogued breweries in range, Georgetown and Joliet suburbs), 6 real users' Elo profiles, both modes, 2–5 stops, seeds 0 and 1. 0 rule violations: no empty stops, 1–3 beers per catalogued stop, at most 1 favorite, no beer below 1500 shown, a catalogued stop whenever one was in range, `ONLY_k` warning on every short crawl. All 432 `NOT_ENOUGH_BREWERIES` results had fewer than 2 candidates (mostly walk from suburbs).
+- **Restart determinism:** identical result fingerprint from a second process with a different `PYTHONHASHSEED`.
+- **Regenerate:** seed 1 differed from seed 0 in 274 of 558 cases with alternatives; the rest are near-ties the ±0.05 jitter doesn't reorder.
+- **Auth:** all 7 user endpoints (incl. `/crawl/generate` and `/crawl/candidates`) return 401 with no token and with an invalid token. Debug endpoints return 404 with `ENABLE_DEBUG_ENDPOINTS` off (on only in the local `.env`).
+- **Find Breweries:** headless Chrome against `main` showed the same markers (23), list rows, first result and map size, with no errors. Differences: the new "Plan a crawl from here" button and "Brewery Crawl" nav link, and the house marker now draws above brewery pins.
+- **Timing (in process):** scoring median 3.6 ms; PostGIS candidate query median 110 ms from a dev machine to Railway. Not yet measured end to end with the Elo fetch.
+
+**Still open (Neal):** live `/crawl/generate` timing with a real token; on-screen error messages (out of area, too few breweries, no profile); `/live-recs` and comparisons in the app; a field-tested crawl in each city.
 
 ---
 

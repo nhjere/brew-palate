@@ -21,6 +21,7 @@ from elo import (
 )
 from vectors import get_style_family, compute_fill_medians
 from auth import AuthUser, debug_endpoints_enabled, get_current_user, require_same_user
+from crawl.router import CrawlData, build_crawl_router
 import httpx
 import uuid
 import os
@@ -97,6 +98,15 @@ async def _load_survey_with_retries():
 async def load_survey_data():
     # Retry in the background so the service starts serving immediately
     asyncio.create_task(_load_survey_with_retries())
+
+
+# Brewery crawl. The lambda reads the globals per request, so survey vectors
+# loaded after startup are picked up.
+app.include_router(build_crawl_router(
+    get_data=lambda: CrawlData(beers_df, beer_vectors, survey_vectors),
+    ensure_survey_loaded=ensure_survey_loaded,
+    engine=engine,
+))
 
 
 # --- Existing endpoints ---

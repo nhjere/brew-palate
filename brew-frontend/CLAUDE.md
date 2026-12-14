@@ -29,6 +29,7 @@ Requires `.env` with: `VITE_BACKEND_URL` (Spring Boot), `VITE_RECOMMENDATION_BAS
 - `/user/dashboard/:userId` — Main dashboard (recommendations, taste filters, beer proximity, past reviews)
 - `/user/profile/:userId` — Profile settings
 - `/user/find-breweries` — Brewery discovery with PostGIS proximity
+- `/user/crawl` — Brewery crawl generator (calls recommender `POST /crawl/generate`, Mapbox Directions for the route). URL params `city, lat, lng, label, stops, mode, seed` make a crawl shareable
 - `/user/friends/:userId` — Friend suggestions
 - `/brewery/:breweryId` — Public brewery page
 

@@ -1,10 +1,11 @@
 import FullHeader from '../components/user/UserHeader';
 import LocationFilter from '../components/user/LocationFilter';
 import BreweryMap from '../components/user/BreweryMap';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import supabase from '../supabaseClient';
+import { cityForPoint } from '../components/user/crawl/crawlUtils';
 
 export default function FindBreweries() {
   const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -80,6 +81,17 @@ export default function FindBreweries() {
   );
   const totalPages = Math.ceil(filteredBreweries.length / breweriesPerPage);
 
+  // "Plan a crawl from here": pass the city and coordinates only when the
+  // address is inside a crawl service zone; otherwise just prefill the address.
+  const crawlLink = (() => {
+    if (!mapCenter) return null;
+    const city = cityForPoint(mapCenter.lat, mapCenter.lng);
+    const params = city
+      ? { city, lat: mapCenter.lat.toFixed(6), lng: mapCenter.lng.toFixed(6), label: address }
+      : { label: address };
+    return `/user/crawl?${new URLSearchParams(params)}`;
+  })();
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white flex flex-col">
       <FullHeader />
@@ -99,7 +111,17 @@ export default function FindBreweries() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 px-4 md:px-8 pb-8 mt-4">
         {/* MAP SIDE */}
         <section className="lg:col-span-3 w-full bg-[#f2f2f2] p-4 md:p-5 overflow-hidden border border-slate-200 shadow-sm transition-all">
-          <h2 className="text-xl text-[#8C6F52] font-semibold  mb-3">Brewery Map</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-xl text-[#8C6F52] font-semibold">Brewery Map</h2>
+            {crawlLink && (
+              <Link
+                to={crawlLink}
+                className="rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-[#8C6F52] bg-white !text-[#8C6F52] hover:bg-[#f6eee7] transition-colors"
+              >
+                Plan a crawl from here
+              </Link>
+            )}
+          </div>
           {mapCenter && (
             <div className="overflow-hidden rounded-xl ring-1 ring-[#3C547A]/25">
               <BreweryMap breweries={filteredBreweries} center={mapCenter} />

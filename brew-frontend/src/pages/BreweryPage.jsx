@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useParams } from 'react-router-dom';
 import ReviewModal from '../components/user/ReviewModal';
+import PostReviewModal from '../components/user/onboarding/PostReviewModal.jsx';
 
 export default function BreweryPage() {
   // User clicks on a brewery link and takes them to an informative page about the brewery
@@ -15,6 +16,7 @@ export default function BreweryPage() {
   const [selectedBeerId, setSelectedBeerId] = useState(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [refreshRecs, setRefreshRecs] = useState(false);
+  const [postReviewBeerId, setPostReviewBeerId] = useState(null);
 
   const BASE_URL = import.meta.env.VITE_BACKEND_URL;
 
@@ -139,6 +141,15 @@ export default function BreweryPage() {
           beerId={selectedBeerId}
           onClose={() => setShowReviewModal(false)}
           onReviewSubmit={() => setRefreshRecs((prev) => !prev)}
+          onRequestPostReview={(id) => setPostReviewBeerId(id)}
+        />
+      )}
+
+      {/* After a review, a pairwise matchup updates the beer's Elo (same as the dashboard) */}
+      {postReviewBeerId && !showReviewModal && (
+        <PostReviewModal
+          reviewedBeerId={postReviewBeerId}
+          onClose={() => setPostReviewBeerId(null)}
         />
       )}
     </div>
