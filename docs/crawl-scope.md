@@ -354,6 +354,16 @@ As built: `NO_PROFILE` opens the existing `OnboardingModal` on the crawl page (c
 - Server time for `/crawl/generate` is under ~1 s (all scoring is in memory).
 - Neal field-tests at least one real crawl in each city.
 
+**Automated results (2026-12-13, Claude):**
+- **Sweep** (`brew-recommender/scripts/crawl_sweep.py`, read-only): 1,488 crawls across 20 starts (downtown in both cities, next to all 16 catalogued breweries in range, Georgetown and Joliet suburbs), 6 real users' Elo profiles, both modes, 2–5 stops, seeds 0 and 1. 0 rule violations: no empty stops, 1–3 beers per catalogued stop, at most 1 favorite, no beer below 1500 shown, a catalogued stop whenever one was in range, `ONLY_k` warning on every short crawl. All 432 `NOT_ENOUGH_BREWERIES` results had fewer than 2 candidates (mostly walk from suburbs).
+- **Restart determinism:** identical result fingerprint from a second process with a different `PYTHONHASHSEED`.
+- **Regenerate:** seed 1 differed from seed 0 in 274 of 558 cases with alternatives; the rest are near-ties the ±0.05 jitter doesn't reorder.
+- **Auth:** all 7 user endpoints (incl. `/crawl/generate` and `/crawl/candidates`) return 401 with no token and with an invalid token. Debug endpoints return 404 with `ENABLE_DEBUG_ENDPOINTS` off (on only in the local `.env`).
+- **Find Breweries:** headless Chrome against `main` showed the same markers (23), list rows, first result and map size, with no errors. Differences: the new "Plan a crawl from here" button and "Brewery Crawl" nav link, and the house marker now draws above brewery pins.
+- **Timing (in process):** scoring median 3.6 ms; PostGIS candidate query median 110 ms from a dev machine to Railway. Not yet measured end to end with the Elo fetch.
+
+**Still open (Neal):** live `/crawl/generate` timing with a real token; on-screen error messages (out of area, too few breweries, no profile); `/live-recs` and comparisons in the app; a field-tested crawl in each city.
+
 ---
 
 ## Out of scope for MVP
